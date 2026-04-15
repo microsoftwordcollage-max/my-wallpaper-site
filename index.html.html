@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Etheria | Wallpaper Engine</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        /* --- CSS VARIABLES --- */
+        :root {
+            --bg-dark: #050507;
+            --bg-card: rgba(20, 20, 25, 0.6);
+            --text-main: #ffffff;
+            --text-muted: #8b9bb4;
+            
+            /* Neon Palette */
+            --accent-primary: #00f2ff;
+            --accent-secondary: #7000ff;
+            --accent-glow: rgba(0, 242, 255, 0.2);
+            
+            --nav-height: 80px;
+            --container-width: 1400px;
+            --ease-elastic: cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* --- RESET & BASE --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow-x: hidden;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+
+        a { text-decoration: none; color: inherit; }
+        ul { list-style: none; }
+        button { border: none; outline: none; background: none; cursor: pointer; font-family: inherit; }
+
+        /* --- BACKGROUND CANVAS --- */
+        #bg-canvas {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        /* --- UTILITIES --- */
+        .container {
+            max-width: var(--container-width);
+            margin: 0 auto;
+            padding: 0 24px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #fff 0%, var(--accent-primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 800;
+        }
+
+        /* --- NAVIGATION --- */
+        header {
+            height: var(--nav-height);
+            display: flex;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(5, 5, 7, 0.7);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .nav-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: -1px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-transform: uppercase;
+        }
+
+        .logo i { 
+            color: var(--accent-primary); 
+            text-shadow: 0 0 15px var(--accent-primary);
+        }
+
+        .nav-controls {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        /* Search Bar Styling */
+        .search-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 50px;
+            padding: 4px;
+            transition: all 0.3s ease;
+            width: 40px; /* Collapsed width */
+            overflow: hidden;
+        }
+
+        .search-wrapper.active {
+            width: 220px; /* Expanded width */
+            border-color: var(--accent-primary);
+            background: rgba(0,0,0,0.5);
+        }
+
+        .search-input {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: white;
+            padding: 8px 10px;
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none; /* Can't click when closed */
+        }
+
+        .search-wrapper.active .search-input {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .search-btn {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            transition: 0.3s;
+            flex-shrink: 0; /* Prevent shrinking */
+        }
+
+        .search-btn:hover {
+            color: var(--accent-primary);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .lang-switch {
+            display: flex;
+            gap: 5px;
+            background: rgba(255,255,255,0.05);
+            padding: 4px;
+            border-radius: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .lang-btn {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 16px;
+            color: var(--text-muted);
+            transition: 0.3s;
+        }
+
+        .lang-btn.active {
+            background: var(--accent-primary);
+            color: #000;
+            font-weight: 700;
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        /* --- HERO SECTION --- */
+        .hero {
+            min-height: 50vh;
+            display: flex;
+            align-items: center;
+            padding: 60px 0;
+            position: relative;
+        }
+
+        .hero-content {
+            max-width: 800px;
+            animation: slideUp 0.8s var(--ease-elastic) forwards;
+            opacity: 0;
+            transform: translateY(30px);
+        }
+
+        .hero h1 {
+            font-size: clamp(2.5rem, 5vw, 4.5rem);
+            line-height: 1.1;
+            margin-bottom: 24px;
+            letter-spacing: -2px;
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            margin-bottom: 40px;
+            max-width: 600px;
+            line-height: 1.6;
+        }
+
+        .cta-btn {
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+            color: #fff;
+            padding: 16px 40px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: 0.4s;
+            box-shadow: 0 10px 30px -10px var(--accent-secondary);
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .cta-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px -10px var(--accent-primary);
+        }
+
+        /* --- FILTER BAR --- */
+        .filter-container {
+            margin: 40px 0;
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding-bottom: 10px;
+            scrollbar-width: none;
+        }
+        .filter-container::-webkit-scrollbar { display: none; }
+
+        .filter-btn {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-muted);
+            padding: 10px 24px;
+            border-radius: 100px;
+            white-space: nowrap;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .filter-btn:hover {
+            border-color: var(--accent-primary);
+            color: #fff;
+        }
+
+        .filter-btn.active {
+            background: var(--accent-primary);
+            color: #000;
+            border-color: var(--accent-primary);
+            font-weight: 700;
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        /* --- GALLERY GRID --- */
+        .gallery-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 30px;
+            padding-bottom: 100px;
+        }
+
+        .wallpaper-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative;
+            cursor: pointer;
+            transform-style: preserve-3d;
+            perspective: 1000px;
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+
+        .wallpaper-card.hidden { display: none; }
+        .wallpaper-card.fade-out { opacity: 0; transform: scale(0.9); }
+
+        .card-inner {
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out;
+            height: 100%;
+        }
+
+        .img-wrapper {
+            width: 100%;
+            height: 450px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .img-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.6s var(--ease-elastic);
+        }
+
+        .wallpaper-card:hover .img-wrapper img { transform: scale(1.1); }
+
+        .card-overlay {
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            opacity: 0;
+            transition: 0.3s;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            padding: 20px;
+            pointer-events: none;
+        }
+
+        .wallpaper-card:hover .card-overlay { opacity: 1; }
+
+        .card-info {
+            padding: 20px;
+            background: rgba(20, 20, 25, 0.9);
+            border-top: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transform: translateZ(20px);
+        }
+
+        .game-tag {
+            font-family: 'Space Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--accent-primary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .res-tag {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            background: rgba(255,255,255,0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+        }
+
+        /* --- LIGHTBOX --- */
+        .lightbox {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 5, 7, 0.95);
+            backdrop-filter: blur(20px);
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .lightbox.active { display: flex; opacity: 1; }
+
+        .lightbox-content {
+            position: relative;
+            max-width: 90%;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .lightbox img {
+            max-width: 100%;
+            max-height: 75vh;
+            border-radius: 8px;
+            box-shadow: 0 0 50px rgba(0,0,0,0.8);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .lightbox-controls {
+            margin-top: 20px;
+            display: flex;
+            gap: 20px;
+            align-items: center;
+        }
+
+        .lightbox-btn {
+            background: rgba(255,255,255,0.1);
+            color: white;
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: 0.3s;
+            font-size: 1.2rem;
+        }
+
+        .lightbox-btn:hover {
+            background: var(--accent-primary);
+            color: black;
+            transform: scale(1.1);
+        }
+
+        .close-lightbox {
+            position: absolute;
+            top: 30px; right: 30px;
+            font-size: 2rem;
+            color: white;
+            z-index: 1001;
+            transition: 0.3s;
+        }
+        .close-lightbox:hover { color: var(--accent-primary); transform: rotate(90deg); }
+
+        footer {
+            border-top: 1px solid rgba(255,255,255,0.05);
+            padding: 40px;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        @keyframes slideUp { to { opacity: 1; transform: translateY(0); } }
+
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 2.5rem; }
+            .img-wrapper { height: 300px; }
+            .nav-content { flex-direction: column; gap: 15px; }
+            header { height: auto; padding: 15px 0; }
+            .search-wrapper.active { width: 180px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Dynamic Background -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Header -->
+    <header>
+        <div class="container nav-content">
+            <a href="#" class="logo">
+                <i class="fa-solid fa-cube"></i> SHINYUZHEN <span style="font-weight:300; font-size: 0.8em; opacity: 0.5;">V2</span>
+            </a>
+            
+            <div class="nav-controls">
+                <!-- FUNCTIONAL SEARCH BAR -->
+                <div class="search-wrapper" id="search-wrapper">
+                    <input type="text" id="search-input" class="search-input" placeholder="Search games or titles...">
+                    <button class="search-btn" onclick="toggleSearch()">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </button>
+                </div>
+
+                <!-- Language Switcher -->
+                <div class="lang-switch" id="lang-switch">
+                    <button class="lang-btn active" data-lang="en">EN</button>
+                    <button class="lang-btn" data-lang="jp">JP</button>
+                    <button class="lang-btn" data-lang="cn">CN</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Hero -->
+    <section class="hero">
+        <div class="container hero-content">
+            <h1 data-i18n="heroTitle">Unlock High-End <br><span class="gradient-text">Wallpaper Resolutions</span></h1>
+            <p data-i18n="heroSubtitle">Curated 4K/8K wallpapers from the best anime games.Optimized for your setup.</p>
+            <a href="#gallery" class="cta-btn">
+                <span data-i18n="exploreBtn">Start Exploring</span> <i class="fa-solid fa-arrow-right"></i>
+            </a>
+        </div>
+    </section>
+
+    <!-- Main Content -->
+    <div class="container" id="gallery">
+        
+        <!-- Filters -->
+        <div class="filter-container" id="filter-container">
+            <button class="filter-btn active" data-filter="all" data-i18n="filterAll">All Games</button>
+            <button class="filter-btn" data-filter="Wuthering Waves">Wuthering Waves</button>
+            <button class="filter-btn" data-filter="Honkai: Star Rail">Honkai Star Rail</button>
+            <button class="filter-btn" data-filter="Genshin Impact">Genshin Impact</button>
+            <button class="filter-btn" data-filter="ZZZ">Zenless Zone Zero</button>
+            <button class="filter-btn" data-filter="PGR">Punishing Gray Raven</button>
+        </div>
+
+        <!-- Grid -->
+        <div class="gallery-grid" id="gallery-grid">
+            <!-- Cards injected via JS -->
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <p>&copy; 2024 Etheria Engine. All rights reserved. <span data-i18n="footerText">High-Performance Web Experience.</span></p>
+    </footer>
+
+    <!-- Lightbox -->
+    <div id="lightbox" class="lightbox">
+        <span class="close-lightbox" onclick="closeLightbox()">&times;</span>
+        
+        <div class="lightbox-content">
+            <img id="lightbox-img" src="" alt="">
+            
+            <div class="lightbox-controls">
+                <button class="lightbox-btn" onclick="changeImage(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+                
+                <div style="text-align: center;">
+                    <h3 id="lightbox-title" style="color:white; margin-bottom: 5px;">Title</h3>
+                    <p id="lightbox-res" style="color: var(--text-muted); font-size: 0.9rem;">Resolution</p>
+                </div>
+
+                <button class="lightbox-btn" onclick="changeImage(1)"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+
+            <button id="lightbox-download" class="cta-btn" style="margin-top: 20px; font-size: 0.9rem; padding: 12px 30px;" onclick="triggerDownload()">
+                <i class="fa-solid fa-download"></i> <span data-i18n="downloadBtn">Download</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- LOGIC -->
+    <script>
+        // --- DATA & STATE ---
+        const wallpaperData = [
+            { id: 1, title: "Cantarella", game: "Wuthering Waves", res: "4K", img: "https://i.postimg.cc/zBh0wj38/IMG-2013.jpg" },
+            { id: 2, title: "Constance", game: "Honkai: Star Rail", res: "UHD", img: "https://i.postimg.cc/28Rgtqf9/IMG-2061.jpg" },
+            { id: 3, title: "Ronova", game: "Genshin Impact", res: "8K", img: "https://i.postimg.cc/7ZWRgXwN/Ronova-FB.jpg" },
+            { id: 4, title: "Yidhari", game: "ZZZ", res: "1080p", img: "https://i.postimg.cc/KYqkJkRY/IMG-2109.jpg" },
+            { id: 5, title: "Bianca : Crepuscule", game: "PGR", res: "4K", img: "https://i.postimg.cc/Pf41g9Gf/IMG-1930.jpg" },
+            { id: 6, title: "Changli", game: "Wuthering Waves", res: "UHD", img: "https://i.postimg.cc/vBFbvGbt/IMG-2107.jpg" },
+            { id: 7, title: "Ruan Mei", game: "Honkai: Star Rail", res: "PC", img: "https://i.postimg.cc/RFCZKPgT/IMG-2093.jpg" },
+            { id: 8, title: "Yae Miko", game: "Genshin Impact", res: "HD", img: "https://i.postimg.cc/Y9py7P32/IMG-2108.jpg" },
+        ];
+
+        const translations = {
+            en: {
+                heroTitle: 'Unlock High-End <br><span class="gradient-text">Digital Dimensions</span>',
+                heroSubtitle: 'Curated 4K/8K wallpapers from the best anime games.',
+                exploreBtn: 'Start Exploring',
+                filterAll: 'All Games',
+                footerText: 'High-Performance Web Experience.',
+                downloadBtn: 'Download'
+            },
+            jp: {
+                heroTitle: 'ハイエンドな <br><span class="gradient-text">デジタル次元</span>',
+                heroSubtitle: '最高のアニメ・サイバーパンクゲームの4K/8K壁紙。',
+                exploreBtn: '探索を開始',
+                filterAll: 'すべてのゲーム',
+                footerText: '高性能ウェブエクスペリエンス。',
+                downloadBtn: 'ダウンロード'
+            },
+            cn: {
+                heroTitle: '解锁高端 <br><span class="gradient-text">数字维度</span>',
+                heroSubtitle: '精选最佳动漫和赛博朋克游戏的4K/8K壁纸。',
+                exploreBtn: '开始探索',
+                filterAll: '所有游戏',
+                footerText: '高性能网页体验。',
+                downloadBtn: '下载'
+            }
+        };
+
+        let currentLang = 'en';
+        let currentFilter = 'all';
+        let currentImageIndex = 0;
+        let filteredData = [...wallpaperData];
+
+        // --- DOM ELEMENTS ---
+        const grid = document.getElementById('gallery-grid');
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightbox-img');
+        const lightboxTitle = document.getElementById('lightbox-title');
+        const lightboxRes = document.getElementById('lightbox-res');
+        const searchWrapper = document.getElementById('search-wrapper');
+        const searchInput = document.getElementById('search-input');
+
+        // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            initParticles();
+            renderGallery();
+            setupLanguageSwitcher();
+            setupFilters();
+            setupSearch();
+        });
+
+        // --- SEARCH LOGIC ---
+        function toggleSearch() {
+            searchWrapper.classList.toggle('active');
+            if (searchWrapper.classList.contains('active')) {
+                searchInput.focus();
+            } else {
+                // If closing, clear search and reset
+                searchInput.value = '';
+                resetFilters();
+            }
+        }
+
+        function setupSearch() {
+            searchInput.addEventListener('keyup', (e) => {
+                const term = e.target.value.toLowerCase();
+                
+                if (term === '') {
+                    resetFilters();
+                    return;
+                }
+
+                // Reset filter buttons visually
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                
+                // Filter data based on title OR game name
+                filteredData = wallpaperData.filter(item => 
+                    item.title.toLowerCase().includes(term) || 
+                    item.game.toLowerCase().includes(term)
+                );
+
+                renderGallery();
+            });
+        }
+
+        // --- GALLERY RENDERING ---
+        function renderGallery() {
+            grid.innerHTML = '';
+            
+            filteredData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'wallpaper-card';
+                card.dataset.index = index;
+                card.onclick = () => openLightbox(index);
+
+                card.addEventListener('mousemove', (e) => handleTilt(e, card));
+                card.addEventListener('mouseleave', () => resetTilt(card));
+
+                card.innerHTML = `
+                    <div class="card-inner">
+                        <div class="img-wrapper">
+                            <img src="${item.img}" alt="${item.title}" loading="lazy">
+                            <div class="card-overlay">
+                                <span style="color:white; font-size:1.5rem; margin-bottom:auto; opacity:0.8;">
+                                    <i class="fa-solid fa-expand"></i>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="card-info">
+                            <span class="game-tag">${item.game}</span>
+                            <span class="res-tag">${item.res}</span>
+                        </div>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // --- FILTERING ---
+        function setupFilters() {
+            const btns = document.querySelectorAll('.filter-btn');
+            btns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    // Reset Search
+                    searchInput.value = '';
+                    searchWrapper.classList.remove('active');
+
+                    // Update Active Button
+                    btns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+
+                    // Filter Logic
+                    const filter = btn.dataset.filter;
+                    currentFilter = filter;
+                    
+                    if (filter === 'all') {
+                        filteredData = [...wallpaperData];
+                    } else {
+                        filteredData = wallpaperData.filter(item => item.game === filter);
+                    }
+
+                    // Animation
+                    const cards = document.querySelectorAll('.wallpaper-card');
+                    cards.forEach(c => c.classList.add('fade-out'));
+                    setTimeout(() => { renderGallery(); }, 300);
+                });
+            });
+        }
+
+        function resetFilters() {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector('[data-filter="all"]').classList.add('active');
+            filteredData = [...wallpaperData];
+            renderGallery();
+        }
+
+        // --- LOCALIZATION ---
+        function setupLanguageSwitcher() {
+            const btns = document.querySelectorAll('.lang-btn');
+            btns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    btns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentLang = btn.dataset.lang;
+                    updateTexts();
+                });
+            });
+        }
+
+        function updateTexts() {
+            const elements = document.querySelectorAll('[data-i18n]');
+            elements.forEach(el => {
+                const key = el.dataset.i18n;
+                if (translations[currentLang][key]) {
+                    el.innerHTML = translations[currentLang][key];
+                }
+            });
+        }
+
+        // --- DOWNLOAD FUNCTION ---
+        async function triggerDownload() {
+            const data = filteredData[currentImageIndex];
+            const url = data.img;
+            const filename = `${data.game.replace(/\s+/g, '_')}_${data.title}.jpg`;
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.target = '_blank';
+            link.setAttribute('download', filename);
+
+            try {
+                const response = await fetch(url);
+                const blob = await response.blob();
+                const blobUrl = window.URL.createObjectURL(blob);
+                link.href = blobUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                window.URL.revokeObjectURL(blobUrl);
+            } catch (error) {
+                console.warn("CORS issue, opening in new tab", error);
+                window.open(url, '_blank');
+            }
+        }
+
+        // --- LIGHTBOX LOGIC ---
+        function openLightbox(index) {
+            currentImageIndex = index;
+            updateLightboxContent();
+            lightbox.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeLightbox() {
+            lightbox.classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        function changeImage(direction) {
+            currentImageIndex += direction;
+            if (currentImageIndex < 0) currentImageIndex = filteredData.length - 1;
+            if (currentImageIndex >= filteredData.length) currentImageIndex = 0;
+            lightboxImg.style.opacity = 0;
+            setTimeout(() => {
+                updateLightboxContent();
+                lightboxImg.style.opacity = 1;
+            }, 200);
+        }
+
+        function updateLightboxContent() {
+            const data = filteredData[currentImageIndex];
+            lightboxImg.src = data.img;
+            lightboxTitle.innerText = data.title;
+            lightboxRes.innerText = `${data.game} • ${data.res}`;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!lightbox.classList.contains('active')) return;
+            if (e.key === 'Escape') closeLightbox();
+            if (e.key === 'ArrowLeft') changeImage(-1);
+            if (e.key === 'ArrowRight') changeImage(1);
+        });
+
+        // --- 3D TILT EFFECT ---
+        function handleTilt(e, card) {
+            const inner = card.querySelector('.card-inner');
+            const rect = card.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            const centerX = rect.width / 2;
+            const centerY = rect.height / 2;
+            const rotateX = ((y - centerY) / centerY) * -10; 
+            const rotateY = ((x - centerX) / centerX) * 10;
+            inner.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(1.02)`;
+        }
+
+        function resetTilt(card) {
+            const inner = card.querySelector('.card-inner');
+            inner.style.transform = `rotateX(0) rotateY(0) scale(1)`;
+        }
+
+        // --- PARTICLE BACKGROUND SYSTEM ---
+        function initParticles() {
+            const canvas = document.getElementById('bg-canvas');
+            const ctx = canvas.getContext('2d');
+            let width, height;
+            let particles = [];
+            
+            const resize = () => {
+                width = canvas.width = window.innerWidth;
+                height = canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+
+            class Particle {
+                constructor() { this.reset(); }
+                reset() {
+                    this.x = Math.random() * width;
+                    this.y = Math.random() * height;
+                    this.vx = (Math.random() - 0.5) * 0.5;
+                    this.vy = (Math.random() - 0.5) * 0.5;
+                    this.size = Math.random() * 2 + 1;
+                    this.alpha = Math.random() * 0.5 + 0.1;
+                    this.flashSpeed = Math.random() * 0.02 + 0.005;
+                }
+                update() {
+                    this.x += this.vx;
+                    this.y += this.vy;
+                    if (this.x < 0) this.x = width;
+                    if (this.x > width) this.x = 0;
+                    if (this.y < 0) this.y = height;
+                    if (this.y > height) this.y = 0;
+                    this.alpha += this.flashSpeed;
+                    if (this.alpha > 0.8 || this.alpha < 0.1) this.flashSpeed *= -1;
+                }
+                draw() {
+                    ctx.fillStyle = `rgba(0, 242, 255, ${this.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            for (let i = 0; i < 60; i++) particles.push(new Particle());
+
+            function animate() {
+                ctx.clearRect(0, 0, width, height);
+                particles.forEach((p, index) => {
+                    p.update();
+                    p.draw();
+                    for (let j = index + 1; j < particles.length; j++) {
+                        const p2 = particles[j];
+                        const dx = p.x - p2.x;
+                        const dy = p.y - p2.y;
+                        const dist = Math.sqrt(dx*dx + dy*dy);
+                        if (dist < 150) {
+                            ctx.strokeStyle = `rgba(0, 242, 255, ${0.1 - dist/1500})`;
+                            ctx.lineWidth = 1;
+                            ctx.beginPath();
+                            ctx.moveTo(p.x, p.y);
+                            ctx.lineTo(p2.x, p2.y);
+                            ctx.stroke();
+                        }
+                    }
+                });
+                requestAnimationFrame(animate);
+            }
+            animate();
+        }
+    </script>
+</body>
+</html>
